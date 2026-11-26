@@ -14,6 +14,10 @@ from agy_input_wrap import __version__
 from agy_input_wrap.engine import run_pty_proxy
 from agy_input_wrap.plugin_manager import PluginManager
 
+TARGET_COMMANDS: dict[str, list[str]] = {
+    "hermes": ["/home/v/.local/bin/hermes", "chat"],
+}
+
 
 def build_parser() -> argparse.ArgumentParser:
     """Create the CLI argument parser for agy-input-wrap."""
@@ -53,6 +57,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="List available plugins and exit.",
     )
     parser.add_argument(
+        "--target",
+        choices=("agy", "hermes"),
+        default="agy",
+        help=(
+            "Target CLI preset to launch (default: agy; "
+            "'hermes' launches /home/v/.local/bin/hermes chat)."
+        ),
+    )
+    parser.add_argument(
         "-V",
         "--version",
         action="version",
@@ -64,6 +77,19 @@ def build_parser() -> argparse.ArgumentParser:
         help="Target command and arguments to execute (optionally preceded by '--').",
     )
     return parser
+
+
+def resolve_command(target: str, command: Sequence[str]) -> list[str]:
+    """Resolve the target executable and trailing arguments."""
+    cmd = list(command)
+    if cmd and cmd[0] == "--":
+        cmd = cmd[1:]
+
+    preset = TARGET_COMMANDS.get(target)
+    if preset is not None:
+        return [*preset, *cmd]
+
+    return cmd
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -96,9 +122,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             print(f"  - {p.name} [{status}]")
         return 0
 
-    cmd = list(args.command)
-    if cmd and cmd[0] == "--":
-        cmd = cmd[1:]
+    cmd = resolve_command(args.target, args.command)
 
     if not cmd:
         parser.print_help(sys.stderr)
